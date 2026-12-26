@@ -10,13 +10,29 @@ mote는 AI 에이전트가 셸 명령으로 웹을 조작할 때 쓰는 헤드�
 
 ## 설치
 
-Rust 1.95 이상과 C 컴파일러가 필요합니다. 저장소 이름은 `mote-browser`이고 명령은 `mote`입니다.
+Rust 1.95 이상과 C 컴파일러가 필요합니다. 저장소 이름은 `mote-browser`이고 명령은 `mote`입니다. 비공개 저장소이므로 아래 명령은 이 저장소를 읽을 수 있는 계정으로 GitHub 인증을 마친 기기에서만 동작합니다.
+
+```sh
+cargo install --git https://github.com/zerodice0/mote-browser
+```
+
+소스를 받아 설치하려면 다음과 같이 합니다.
 
 ```sh
 git clone https://github.com/zerodice0/mote-browser.git
 cd mote-browser
 cargo install --path .
 ```
+
+### 에이전트 스킬
+
+[skills/mote/SKILL.md](skills/mote/SKILL.md)는 에이전트가 언제 mote를 고르고 어떻게 쓰는지 알려 주는 스킬입니다. 다음 명령은 Claude Code와 pi에서 쓰도록 사용자 전역에 설치합니다. Node.js가 필요합니다.
+
+```sh
+npx skills add https://github.com/zerodice0/mote-browser --skill mote --global --agent claude-code pi --yes
+```
+
+원본은 `~/.agents/skills/mote`에 놓이므로 이 폴더를 읽는 omp에서도 쓸 수 있습니다. mote 실행 파일은 함께 설치되지 않습니다.
 
 ## 빠른 시작
 

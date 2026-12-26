@@ -1,0 +1,56 @@
+[package]
+name = "mote"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "A featherweight browser that AI agents drive from the shell"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "mote"
+path = "src/main.rs"
+
+[dependencies]
+rquickjs = { version = "0.15", features = ["loader", "macro", "array-buffer"] }
+html5ever = "0.40"
+selectors = "0.44"
+compact_str = "0.10"
+cssparser = "0.38"
+precomputed-hash = "0.1"
+quick-xml = "0.43"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "gzip", "brotli"] }
+tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
+webpki-roots = "1"
+ring = "0.17"
+url = "2"
+psl = "2"
+encoding_rs = "0.8"
+flate2 = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+
+[lints.clippy]
+# The DOM binding macros use an immediately invoked closure to keep `?` and
+# early returns inside the authorized borrow, not in the outer JS callback.
+redundant_closure_call = "allow"
+# Tab tasks, resource responses and WebSocket streams hold their data inline
+# to avoid allocating a box for every fetch, resource or TLS connection.
+large_enum_variant = "allow"
+
+[patch.crates-io]
+rquickjs-sys = { path = "vendor/rquickjs-sys" }
+
+[profile.dev]
+debug = 0
+opt-level = 1
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true
+opt-level = 3

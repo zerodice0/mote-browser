@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Platform features</title>
+<h1>Platform features</h1>
+<fixture-control></fixture-control>
+<button id="open-dialog" type="button">Open modal</button>
+<button id="prompt" type="button">Ask for name</button>
+<button id="mutate" type="button">Change watched node</button>
+<a href="/popup.html" target="_blank">Open separate tab</a>
+<dialog aria-label="Fixture modal" id="modal">
+  <p>Modal contents</p>
+  <form method="dialog"><button>Dismiss modal</button></form>
+</dialog>
+<div id="watch"></div>
+<p id="event" role="status">Nothing happened</p>
+<script>
+  const show = text => { document.querySelector('#event').textContent = text; };
+  customElements.define('fixture-control', class extends HTMLElement {
+    connectedCallback() {
+      const root = this.attachShadow({mode: 'open'});
+      root.innerHTML = '<button type="button">Shadow action</button>';
+      root.querySelector('button').addEventListener('click', () => show('Shadow click delivered'));
+    }
+  });
+  const watched = document.querySelector('#watch');
+  new MutationObserver(records => {
+    if (records.some(r => r.target === watched && r.attributeName === 'data-probe' && r.oldValue === null)) {
+      show('Observer delivered');
+    }
+  }).observe(watched, {attributes: true, attributeOldValue: true});
+  document.querySelector('#mutate').addEventListener('click', () => watched.setAttribute('data-probe', 'changed'));
+  document.querySelector('#open-dialog').addEventListener('click', () => document.querySelector('#modal').showModal());
+  document.querySelector('#prompt').addEventListener('click', () => {
+    const approved = confirm('Allow fixture input?');
+    const name = prompt('Fixture name?', 'Ada');
+    show(`Dialog response ${approved}:${name}`);
+  });
+</script>

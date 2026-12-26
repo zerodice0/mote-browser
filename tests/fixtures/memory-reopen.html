@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Repeated navigation fixture</title>
+<h1>Repeated navigation fixture</h1>
+<section id="entries" hidden></section>
+<script>
+  const detail = 'An independent document owns this record and its retained markup. '.repeat(4);
+  const entries = Array.from({length: 1200}, (_, i) => `<article data-row="${i}"><h2>Row ${i}</h2><p>${detail}</p></article>`);
+  document.querySelector('#entries').innerHTML = entries.join('');
+</script>

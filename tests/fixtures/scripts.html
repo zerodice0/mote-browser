@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Script scheduling</title>
+<h1>Script scheduling</h1>
+<script>
+  window.steps = ['head'];
+  document.addEventListener('DOMContentLoaded', () => steps.push('DOMContentLoaded'));
+  window.addEventListener('load', () => steps.push('load'));
+  document.write('<p id="written">Parser inserted text</p>');
+</script>
+<script async src="/async.js"></script>
+<script defer src="/defer.js"></script>
+<script type="module" src="/entry.mjs"></script>
+<script>steps.push(document.querySelector('#written') ? 'written' : 'write missing');</script>
+<p id="last">Parser finished</p>

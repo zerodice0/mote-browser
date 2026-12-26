@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scrollable workshop list</title>
+<style>#spacer > div { height: 24px; }</style>
+<h1>Scrollable workshop list</h1>
+<p id="scroll-event" role="status">Viewport has not scrolled</p>
+<div id="spacer" aria-hidden="true"></div>
+<ul id="workshops"><li>First workshop</li></ul>
+<h2 id="more-workshops">More workshops</h2>
+<script>
+  const spacer = document.querySelector('#spacer');
+  for (let i = 0; i < 160; i++) spacer.appendChild(document.createElement('div'));
+  window.addEventListener('scroll', () => {
+    document.querySelector('#scroll-event').textContent = 'Viewport scrolled';
+  });
+  const observer = new IntersectionObserver(entries => {
+    if (!window.scrollY || !entries.some(entry => entry.isIntersecting)) return;
+    const item = document.createElement('li');
+    item.textContent = 'Workshop loaded by intersection';
+    document.querySelector('#workshops').appendChild(item);
+    observer.disconnect();
+  });
+  observer.observe(document.querySelector('#more-workshops'));
+</script>

@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Workshop calendar</title>
+<h2>Saturday workshop schedule</h2>
+<button id="calendar-next" type="button">Next workshop</button>
+<p id="calendar-status" role="status">Schedule ready</p>
+<script>
+  const next = document.querySelector('#calendar-next');
+  const calendarStatus = document.querySelector('#calendar-status');
+  next.addEventListener('focus', () => { calendarStatus.textContent = 'Next workshop focused'; });
+  let advances = 0;
+  next.addEventListener('click', () => { calendarStatus.textContent = `Workshop advanced ${++advances}`; });
+</script>

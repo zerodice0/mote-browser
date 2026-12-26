@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Form controls</title>
+<h1>Form controls</h1>
+<form action="/upload" method="post" enctype="multipart/form-data">
+  <label>Color <select id="color" name="color"><option value="blue">Blue</option><option value="green">Green</option></select></label>
+  <label><input id="slow" name="speed" type="radio" value="slow" checked>Slow</label>
+  <label><input id="fast" name="speed" type="radio" value="fast">Fast</label>
+  <label><input id="enabled" name="enabled" type="checkbox" value="yes">Enabled</label>
+  <label>Notes <textarea id="notes" name="notes"></textarea></label>
+  <div role="textbox" aria-label="Editable notes" contenteditable="true" id="editable">Initial editable</div>
+  <label>Attachment <input id="file" name="attachment" type="file"></label>
+  <button>Send upload</button>
+</form>

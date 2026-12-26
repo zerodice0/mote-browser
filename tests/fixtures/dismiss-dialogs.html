@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Dialog policy fixture</title>
+<h1>Dialog policy fixture</h1>
+<button id="ask" type="button">Ask about the workshop</button>
+<a href="/popup.html">Leave this page</a>
+<p id="answer" role="status">Waiting for an answer</p>
+<script>
+  window.beforeUnloadCalls = 0;
+  window.addEventListener('beforeunload', event => {
+    window.beforeUnloadCalls++;
+    event.preventDefault();
+    event.returnValue = 'Unsaved workshop changes';
+  });
+  document.querySelector('#ask').addEventListener('click', () => {
+    const confirmed = confirm('Attend the workshop?');
+    const name = prompt('Participant name', 'Ada');
+    const answer = document.querySelector('#answer');
+    answer.textContent = `Confirm ${confirmed}; prompt ${name === null ? 'cancelled' : name}`;
+  });
+</script>

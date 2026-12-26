@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>jQuery Todo</title>
+<h1>jQuery Todo</h1>
+<main>
+  <form id="add-form">
+    <input aria-label="New todo" id="new-todo">
+    <button>Add todo</button>
+  </form>
+  <ul aria-label="Todos" id="todos"></ul>
+  <nav aria-label="Filters" id="filters">
+    <button type="button" aria-pressed="true">All</button>
+    <button type="button" aria-pressed="false">Active</button>
+    <button type="button" aria-pressed="false">Completed</button>
+  </nav>
+  <p role="status" id="count">0 active</p>
+</main>
+<script src="/vendor/jquery.js"></script>
+<script>
+  let mode = 'All';
+  const update = () => {
+    const rows = $('#todos li');
+    rows.each(function () {
+      const done = $(this).find('input').prop('checked');
+      $(this).prop('hidden', mode !== 'All' && done !== (mode === 'Completed'));
+    });
+    $('#count').text(`${rows.find('input:not(:checked)').length} active`);
+  };
+  $('#add-form').on('submit', event => {
+    event.preventDefault();
+    const input = $('#new-todo');
+    const title = input.val().trim();
+    if (!title) return;
+    const toggle = $('<input>').attr({type: 'checkbox', 'aria-label': `Complete ${title}`});
+    const remove = $('<button>').attr({type: 'button', 'aria-label': `Delete ${title}`}).text('Delete');
+    $('#todos').append($('<li>').append($('<label>').append(toggle, document.createTextNode(' ' + title)), remove));
+    input.val('');
+    update();
+  });
+  $('#todos').on('change', 'input', update).on('click', 'button', function () { $(this).closest('li').remove(); update(); });
+  $('#filters').on('click', 'button', function () {
+    mode = $(this).text();
+    $('#filters button').attr('aria-pressed', 'false');
+    $(this).attr('aria-pressed', 'true');
+    update();
+  });
+</script>

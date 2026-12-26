@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>React 19 Todo</title>
+<h1>React 19 Todo</h1>
+<main id="app"></main>
+<script type="module">
+  import {React, createRoot} from '/vendor/react-19.js';
+  import '/react-todo.js';
+  createRoot(document.querySelector('#app')).render(React.createElement(globalThis.makeReactTodo(React)));
+</script>

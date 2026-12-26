@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Vue Todo</title>
+<h1>Vue Todo</h1>
+<main id="app">
+  <form @submit.prevent="add">
+    <input aria-label="New todo" v-model="draft">
+    <button>Add todo</button>
+  </form>
+  <ul aria-label="Todos">
+    <li v-for="item in items" :key="item.id" v-show="visible(item)">
+      <label><input type="checkbox" :aria-label="'Complete ' + item.title" v-model="item.done"> {{ item.title }}</label>
+      <button type="button" :aria-label="'Delete ' + item.title" @click="remove(item.id)">Delete</button>
+    </li>
+  </ul>
+  <nav aria-label="Filters">
+    <button type="button" v-for="filter in ['All', 'Active', 'Completed']" :key="filter" :aria-pressed="mode === filter" @click="mode = filter">{{ filter }}</button>
+  </nav>
+  <p role="status">{{ items.filter(item => !item.done).length }} active</p>
+</main>
+<script src="/vendor/vue.js"></script>
+<script>
+  Vue.createApp({
+    data: () => ({draft: '', items: [], next: 0, mode: 'All'}),
+    methods: {
+      add() {
+        const title = this.draft.trim();
+        if (!title) return;
+        this.items.push({id: ++this.next, title, done: false});
+        this.draft = '';
+      },
+      remove(id) { this.items = this.items.filter(item => item.id !== id); },
+      visible(item) { return this.mode === 'All' || item.done === (this.mode === 'Completed'); }
+    }
+  }).mount('#app');
+</script>

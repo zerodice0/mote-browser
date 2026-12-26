@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Alpine Todo</title>
+<h1>Alpine Todo</h1>
+<main x-data="{
+  draft: '', items: [], next: 0, mode: 'All',
+  add() {
+    const title = this.draft.trim();
+    if (!title) return;
+    this.items.push({id: ++this.next, title, done: false});
+    this.draft = '';
+  },
+  remove(id) { this.items = this.items.filter(item => item.id !== id); },
+  visible(item) { return this.mode === 'All' || item.done === (this.mode === 'Completed'); }
+}">
+  <form @submit.prevent="add">
+    <input aria-label="New todo" x-model="draft">
+    <button>Add todo</button>
+  </form>
+  <ul aria-label="Todos">
+    <template x-for="item in items" :key="item.id">
+      <li x-show="visible(item)">
+        <label><input type="checkbox" :aria-label="'Complete ' + item.title" :checked="item.done" @change="item.done = $event.target.checked"> <span x-text="item.title"></span></label>
+        <button type="button" :aria-label="'Delete ' + item.title" @click="remove(item.id)">Delete</button>
+      </li>
+    </template>
+  </ul>
+  <nav aria-label="Filters">
+    <template x-for="filter in ['All', 'Active', 'Completed']" :key="filter">
+      <button type="button" :aria-pressed="mode === filter" @click="mode = filter" x-text="filter"></button>
+    </template>
+  </nav>
+  <p role="status" x-text="items.filter(item => !item.done).length + ' active'"></p>
+</main>
+<script defer src="/vendor/alpine.js"></script>

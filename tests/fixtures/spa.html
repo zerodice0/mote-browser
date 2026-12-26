@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Same-document history</title>
+<h1>Same-document history</h1>
+<button type="button" id="forward">Show details</button>
+<p role="status" id="view">Listing view</p>
+<script>
+  const render = state => {
+    document.querySelector('#view').textContent = state?.details ? 'Detail view' : 'Listing view';
+  };
+  document.querySelector('#forward').addEventListener('click', () => {
+    history.pushState({details: true}, '', '?view=details');
+    render(history.state);
+  });
+  window.addEventListener('popstate', event => render(event.state));
+</script>

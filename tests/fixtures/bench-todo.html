@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Todo benchmark</title>
+<h1>Todo benchmark</h1>
+<form id="todo-form">
+  <label for="title">New todo</label><input id="title" required>
+  <button id="add">Add todo</button>
+</form>
+<ul aria-label="Todo items" id="list"></ul>
+<p id="state" role="status">No todos</p>
+<script>
+  const form = document.querySelector('#todo-form');
+  const input = document.querySelector('#title');
+  const list = document.querySelector('#list');
+  const state = document.querySelector('#state');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const title = input.value.trim();
+    if (!title || list.children.length) return;
+    const row = document.createElement('li');
+    row.innerHTML = '<label><input type="checkbox" id="complete"><span></span></label> <button type="button" id="delete">Delete todo</button>';
+    row.querySelector('span').textContent = title;
+    row.querySelector('#complete').addEventListener('change', event => {
+      state.textContent = event.target.checked ? 'Todo complete' : 'Todo active';
+    });
+    row.querySelector('#delete').addEventListener('click', () => {
+      row.remove();
+      state.textContent = 'No todos';
+    });
+    list.appendChild(row);
+    input.value = '';
+    state.textContent = 'Todo active';
+  });
+</script>

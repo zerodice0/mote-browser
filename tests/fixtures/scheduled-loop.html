@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scheduled loop fixture</title>
+<h1>Scheduled loop fixture</h1>
+<p id="result" role="status">Scheduling callbacks</p>
+<script>
+  const kind = new URL(location.href).searchParams.get('kind');
+  const result = document.querySelector('#result');
+  window.loopTicks = 0;
+  function tick() {
+    let value = 0;
+    for (let i = 0; i < 20_000; i++) value = Math.imul(value ^ i, 31);
+    result.textContent = `${++loopTicks}: ${value}`;
+    if (kind === 'raf') requestAnimationFrame(tick);
+    else if (kind === 'microtask') queueMicrotask(tick);
+  }
+  if (kind === 'interval') setInterval(tick, 4);
+  else if (kind === 'raf') requestAnimationFrame(tick);
+  else if (kind === 'microtask') queueMicrotask(tick);
+</script>

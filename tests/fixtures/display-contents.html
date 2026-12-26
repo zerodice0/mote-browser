@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Transparent wrapper</title>
+<div style="display: contents">
+  <main>
+    <h1>Visible content</h1>
+    <button id="act" type="button">Action</button>
+    <p id="result" role="status">Ready</p>
+  </main>
+</div>
+<div style="display: none">
+  <section style="display: contents"><h2>Hidden content</h2><button type="button">Hidden action</button></section>
+</div>
+<script>
+  document.querySelector('#act').addEventListener('click', () => {
+    document.querySelector('#result').textContent = 'Action received';
+  });
+</script>

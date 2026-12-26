@@ -1,0 +1,10 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Frame isolation</title>
+<h1>Frame isolation</h1>
+<iframe id="same" title="Same-origin child" src="/child.html"></iframe>
+<iframe id="cross" title="Cross-origin child" src="about:blank"></iframe>
+<script>
+  const other = new URL(location.href).searchParams.get('origin');
+  if (other) document.querySelector('#cross').src = `${other}/foreign-child.html`;
+</script>

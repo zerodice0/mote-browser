@@ -3,6 +3,8 @@ name = "mote"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/zerodice0/mote-browser"
 description = "A featherweight browser that AI agents drive from the shell"
 
 [lib]

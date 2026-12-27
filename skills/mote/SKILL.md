@@ -9,7 +9,7 @@ description: 셸에서 mote 헤드리스 브라우저로 웹 페이지를 읽고
 
 ## 준비
 
-1. `command -v mote`로 설치되어 있는지 확인한다. 없으면 아래 명령을 사용자에게 알리고, 설치해도 되는지 물은 뒤에 실행한다. Rust 1.95 이상, C 컴파일러, 저장소를 읽을 수 있는 GitHub 인증이 필요하다.
+1. `command -v mote`로 설치되어 있는지 확인한다. 없으면 아래 명령을 사용자에게 알리고, 설치해도 되는지 물은 뒤에 실행한다. Rust 1.95 이상과 C 컴파일러가 필요하다.
 
    ```bash
    cargo install --git https://github.com/zerodice0/mote-browser

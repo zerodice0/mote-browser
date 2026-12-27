@@ -6,7 +6,7 @@ mote는 AI 에이전트가 셸 명령으로 웹을 조작할 때 쓰는 헤드�
 
 - 화면을 확인해야 하는 작업에는 맞지 않습니다. mote는 화면을 그리지 않으므로 스크린샷, 실제 레이아웃 좌표, WebGL, WebAssembly, 이미지·폰트·미디어 재생을 지원하지 않습니다.
 - 봇 차단을 통과해야 하는 사이트에는 맞지 않습니다. mote는 자동화 탐지를 우회하지 않으며, User-Agent에 `mote`를 적고 `navigator.webdriver` 값을 `true`로 둡니다. CAPTCHA나 봇 차단이 있는 사이트는 열리지 않을 수 있습니다.
-- 사용자가 이미 로그인해 둔 브라우저 탭이 필요한 작업에는 맞지 않습니다.
+- 사용자가 이미 로그인해 둔 브라우저 탭이 필요한 작업에는 맞지 않습니다. 작업 도중에 Chrome이 필요해지면 `mote handoff`로 작업을 넘길 수 있습니다.
 - 탭마다 프로세스를 나누는 강한 격리가 필요하면 맞지 않습니다. 자세한 내용은 [보안 모델](#보안-모델) 절을 먼저 읽어야 합니다.
 
 ## 빠른 시작
@@ -241,6 +241,20 @@ printf %s "$PASSWORD" | mote run 'fill textbox:Password $pw' --var-stdin pw
 | `LANG` | `Accept-Language` 요청 헤더에 씁니다. |
 
 환경 변수는 데몬을 띄울 때 읽습니다. 값을 바꾸려면 `mote stop`으로 데몬을 종료한 뒤에 다시 실행합니다. 상태 디렉터리에는 `sessions/<이름>/cookies.json`, `sessions/<이름>/storage.json`, `plans/<이름>`이 저장됩니다.
+
+## 다른 브라우저로 이어받기
+
+화면을 직접 봐야 하거나 사용자가 이미 로그인한 Chrome이 필요해졌을 때는 `mote handoff`로 작업을 [a11y-autopilot](https://github.com/zerodice0/a11y-autopilot)의 `browser_run`으로 넘깁니다.
+
+```sh
+mote handoff > plan.json
+```
+
+- `mote handoff`는 페이지를 연 뒤 수행한 조작을 `browser_run` 인자 JSON으로 stdout에 출력하고, 넘기지 못한 내용은 stderr에 적습니다. a11y-autopilot은 새 Chrome 탭에서 같은 단계를 다시 실행합니다. `browser_run`이 `url` 인자를 지원하는 버전이 필요합니다.
+- 이름이나 `id`로 하나만 고를 수 없는 대상, 대화 상자를 띄운 클릭, iframe 안의 조작처럼 그대로 다시 할 수 없는 단계가 나오면 그 앞까지만 넘깁니다.
+- 쿠키와 저장소는 넘기지 않으며, Chrome에 로그인된 상태를 그대로 씁니다.
+- 비밀번호는 출력하지 않으며, 비밀번호 입력 직전까지만 넘깁니다.
+- 페이지를 연 뒤 같은 사이트에 GET이 아닌 요청을 보냈으면, 요청이 두 번 전송되는 일을 막기 위해 단계 없이 주소만 넘깁니다.
 
 ## 한계
 

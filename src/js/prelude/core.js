@@ -4666,7 +4666,7 @@
           if (el.type === 'radio' && !args.on) return why('A radio button cannot be cleared by clicking it');
           actClick(el, {});
         }
-        return el.checked === !!args.on ? ok() : why('The click did not change the checked state');
+        return el.checked === !!args.on ? ok() : {...why('The click did not change the checked state'), acted:true};
       case 'select': {
         if (!(el instanceof HTMLSelectElement)) return why('The target is not a select element');
         const values = arrayIsArray(args.values) ? arrayMap(args.values, String) : [];

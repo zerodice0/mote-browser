@@ -1,4 +1,5 @@
 mod act;
+mod handoff;
 pub mod plan;
 mod read;
 mod snap;
@@ -56,6 +57,7 @@ pub struct View {
     refs: Refs,
     last: Option<snap::Baseline>,
     private_hash: RandomState,
+    trail: handoff::Trail,
 }
 
 impl View {

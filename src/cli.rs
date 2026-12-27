@@ -85,6 +85,7 @@ fn command(args: Vec<String>) -> Result<u8, (u8, String)> {
         run_variables(&mut step, &mut vars).map_err(|err| (2, err))?;
     }
     let stdin = command_input(&mut step, &mut vars, options.input, read_stdin).map_err(|err| (2, err))?;
+    let handoff = step.cmd == "handoff";
     let request = Req {
         session: options.session,
         tab: options.tab,
@@ -104,6 +105,15 @@ fn command(args: Vec<String>) -> Result<u8, (u8, String)> {
     };
     if restarted {
         let _ = writeln!(io::stderr().lock(), "mote: daemon restarted after too many unresponsive tabs");
+    }
+    if handoff
+        && response.ok
+        && let Some((plan, notes)) = response.out.split_once('\n')
+    {
+        // stdout stays JSON that can be piped on.
+        write_lines(io::stdout().lock(), plan);
+        write_lines(io::stderr().lock(), notes);
+        return Ok(0);
     }
     Ok(print_response(response))
 }
@@ -454,7 +464,7 @@ Inspect:  snap  read  find  get  url  title\n\
 Act:      click  dblclick  hover  focus  fill  type  select  upload\n\
           check  uncheck  submit  press  scroll\n\
 Wait:     wait  expect\n\
-Script:   eval  run  plans\n\
+Script:   eval  run  plans  handoff\n\
 Manage:   tabs  sessions  close  stop  status  cookies  clear\n\
 Diagnose: log  requests  save\n\
 \n\
@@ -487,6 +497,8 @@ References are tab-local and stop resolving when their nodes disappear.\n\
    Use `--max N` and follow `--from N` hints to page long output.\n\
 \n\
 No screenshots, rendered geometry, images, fonts or media.\n\
+If you need a screen, or the user's own Chrome login, start in a Chrome tool instead.\n\
+If you find that out midway, `mote handoff` prints a plan that repeats your steps in Chrome.\n\
 Use `mote help COMMAND` for flags and syntax.\n";
 
 macro_rules! timed_command {
@@ -555,6 +567,14 @@ const COMMANDS: &[(&str, &str, &str)] = &[
         "run",
         "run <plan|@name|-> [name=value ...] [--save name]",
         "Run steps, returning only the last output.\nRead a variable with --var-stdin NAME or --var-file NAME=PATH.",
+    ),
+    (
+        "handoff",
+        "handoff",
+        "Print the actions made since the page loaded as JSON for browser_run of a11y-autopilot,\n\
+         which repeats them in a new Chrome tab: mote handoff | mcp-a11y_autopilot browser run -\n\
+         stderr says what is left out: passwords, cookies, storage, and any step that cannot be repeated.\n\
+         If the page already sent something to its server, only the URL is printed.",
     ),
     ("plans", "plans [rm name]", "List or remove saved plans."),
     ("tabs", "tabs [use N|close N]", "List tabs in the selected session, switch its current tab, or close a tab."),

@@ -219,6 +219,8 @@ pub fn run(p: &mut Page, v: &mut View, steps: &[Step]) -> Result<String, String>
             Err("Nested run is not supported; list its steps here".into())
         } else if step.cmd == "open" && step.flags.contains_key("n") {
             Err("A plan stays in one tab; use mote open -n before running it".into())
+        } else if step.cmd == "handoff" {
+            Err("handoff prints its own result; run it by itself after the plan".into())
         } else {
             exec(p, v, step)
         };

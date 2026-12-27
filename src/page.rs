@@ -135,6 +135,18 @@ pub struct Settled {
     pub pending: usize,
 }
 
+/// Why an action failed, and whether the page may have seen part of it.
+#[derive(Debug)]
+pub struct ActError {
+    pub why: String,
+    pub acted: bool,
+}
+impl From<&str> for ActError {
+    fn from(why: &str) -> Self {
+        Self { why: why.into(), acted: false }
+    }
+}
+
 pub struct Download {
     pub name: String,
     pub url: Option<String>,
@@ -557,6 +569,14 @@ pub(crate) enum PortOp {
     Close,
 }
 
+/// What this document has already told a server. Another browser that repeats the actions would tell it again.
+#[derive(Default)]
+struct Sent {
+    same_site: Option<String>,
+    elsewhere: Option<String>,
+    sockets: HashSet<u32>,
+}
+
 struct Hub {
     profile: Arc<Profile>,
     tx: Sender<Event>,
@@ -585,6 +605,7 @@ struct Hub {
     timers: RefCell<Timers>,
     logs: RefCell<VecDeque<(String, String)>>,
     dialogs: RefCell<Vec<String>>,
+    sent: RefCell<Sent>,
     blobs: RefCell<HashMap<String, Rc<Blob>>>,
     storage_tab: u64,
     next: Cell<u32>,
@@ -594,6 +615,16 @@ struct Hub {
 impl Hub {
     fn host(&self, frame: FrameId) -> Option<Rc<FrameHost>> {
         self.hosts.borrow().get(&frame)?.upgrade().filter(|host| host.active.get())
+    }
+    fn note_sent(&self, method: &str, url: &Url, same_site: bool) {
+        if matches!(method, "GET" | "HEAD" | "OPTIONS") {
+            return;
+        }
+        let mut sent = self.sent.borrow_mut();
+        let slot = if same_site { &mut sent.same_site } else { &mut sent.elsewhere };
+        slot.get_or_insert_with(|| {
+            format!("{method} {}://{}{}", url.scheme(), url.host_str().unwrap_or_default(), url.path())
+        });
     }
     fn id(&self) -> u32 {
         let id = self.next.get();
@@ -868,6 +899,9 @@ impl FrameHost {
             timeout: Duration::from_secs(60),
         }
     }
+    fn note_sent(&self, method: &str, url: &Url) {
+        self.hub.note_sent(method, url, net::cookies::same_site_context(url, None, Some(&self.top_site())));
+    }
     fn subresource(&self, res: &ResourceKey) -> Request {
         let mut req = self.request(
             "GET".into(),
@@ -921,6 +955,7 @@ impl FrameHost {
                     .filter(|url| Origin::at(url, self.key.epoch) == *self.origin.borrow());
             }
         }
+        self.note_sent(&req.method, &req.url);
         Ok(req)
     }
     pub(crate) fn fetch(&self, opts: FetchOptions) -> Result<u32, String> {
@@ -1013,6 +1048,9 @@ impl FrameHost {
             protocols.iter().fold(url.as_str().len(), |bytes, protocol| bytes.saturating_add(protocol.capacity()));
         let budget = self.hub.task_budget.reserve(bytes).ok_or("WebSocket open queue limit exceeded")?;
         let id = self.hub.id();
+        if net::cookies::same_site_context(&url, None, Some(&self.top_site())) {
+            self.hub.sent.borrow_mut().sockets.insert(id);
+        }
         self.enqueue(Task::WsOpen(id, url, protocols, budget));
         Ok(id)
     }
@@ -1026,6 +1064,11 @@ impl FrameHost {
                 Err(bytes) => bytes.capacity(),
             })
             .ok_or("WebSocket send queue limit exceeded")?;
+        {
+            let mut sent = self.hub.sent.borrow_mut();
+            let slot = if sent.sockets.contains(&id) { &mut sent.same_site } else { &mut sent.elsewhere };
+            slot.get_or_insert_with(|| "a WebSocket message".into());
+        }
         self.enqueue(Task::WsSend(id, payload, budget));
         Ok(())
     }
@@ -1956,6 +1999,7 @@ pub struct Page {
     resources_arrived: u64,
     auto_navigations: HashMap<FrameId, (Instant, u8)>,
     navigation: u64,
+    loaded: (Url, bool),
     settled_nav: u64,
     command_deadline: Option<Instant>,
     collect_after_nav: bool,
@@ -2009,6 +2053,7 @@ impl Page {
             action_timers: Cell::new(None),
             logs: RefCell::default(),
             dialogs: RefCell::default(),
+            sent: RefCell::default(),
             blobs: RefCell::default(),
             storage_tab,
             next: Cell::new(1),
@@ -2033,6 +2078,7 @@ impl Page {
             resources_arrived: 0,
             auto_navigations: HashMap::new(),
             navigation: 0,
+            loaded: (Url::parse("about:blank").expect("valid about:blank URL"), true),
             settled_nav: 0,
             command_deadline: None,
             collect_after_nav: false,
@@ -2151,6 +2197,19 @@ impl Page {
     }
     pub fn nav_count(&self) -> u64 {
         self.navigation
+    }
+    /// The address the document came from, and whether opening that address gives the same document.
+    pub(crate) fn loaded(&self) -> (String, bool) {
+        (self.loaded.0.to_string(), self.loaded.1)
+    }
+    /// The first request since `forget_sent` that may have changed something: on this site, and on another one.
+    pub(crate) fn sent(&self) -> (Option<String>, Option<String>) {
+        let sent = self.hub.sent.borrow();
+        (sent.same_site.clone(), sent.elsewhere.clone())
+    }
+    pub(crate) fn forget_sent(&self) {
+        let mut sent = self.hub.sent.borrow_mut();
+        (sent.same_site, sent.elsewhere) = (None, None);
     }
     pub fn take_log(&mut self) -> Vec<(String, String)> {
         self.hub.logs.borrow_mut().drain(..).collect()
@@ -2668,6 +2727,11 @@ impl Page {
             }
             history
         });
+        if id != 0
+            && let Some(host) = &initiator
+        {
+            host.note_sent(&nav.method, &url);
+        }
         let mut req = if let Some(host) = &initiator {
             host.request(nav.method, url.clone(), if id == 0 { "document" } else { "iframe" })
         } else {
@@ -2722,6 +2786,8 @@ impl Page {
         }
         if id == 0 {
             self.navigation = self.navigation.wrapping_add(1);
+            self.loaded = (url.clone(), get);
+            self.hub.sent.take();
         }
         if id == 0 && is_blank(&url) {
             self.finish_blank();
@@ -2856,6 +2922,11 @@ impl Page {
             frame.loading.initiator = None;
             self.hub.log("error", "Embedding blocked by response policy");
             return;
+        }
+        if id == 0 {
+            // A form is usually answered by a redirect to a page of its own. 307 and 308 send the form again instead,
+            // which cannot be told apart here.
+            self.loaded = (head.url.clone(), self.loaded.1 || head.redirected);
         }
         if *host.url.borrow() != head.url {
             if head.url.scheme() != "about" && !host.sandbox_origin {

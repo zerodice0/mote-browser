@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Workshop booking</title>
+<h1>Workshop booking</h1>
+<div id="contact">
+  <label>Name <input id="name"></label>
+  <label>Notes <input name="notes"></label>
+  <label>Seat <select id="seat-7"><option value="aisle">Aisle</option><option value="window">Window</option></select></label>
+  <label><input type="checkbox" class="news">Newsletter</label>
+  <label><input type="checkbox" class="terms" checked>Terms</label>
+  <label>Code <input id="code" type="password"></label>
+  <button type="button" onclick="next()">Next step</button>
+  <button type="button" onclick="confirm('Reset the form?')">Reset form</button>
+  <button type="button">Copy</button>
+  <button type="button">Copy</button>
+</div>
+<div id="review" hidden>
+  <label>Coupon <input id="coupon"></label>
+  <button type="button" onclick="book()">Book now</button>
+</div>
+<script>
+  function next() {
+    document.querySelector('#contact').hidden = true;
+    document.querySelector('#review').hidden = false;
+    history.pushState(null, '', '?step=review');
+  }
+  function book() {
+    fetch('/release', { method: 'POST', body: 'booked' });
+  }
+</script>

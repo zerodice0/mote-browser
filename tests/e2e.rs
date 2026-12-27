@@ -1,6 +1,7 @@
 mod server;
 mod support;
 
+use serde_json::{Value as Json, json};
 use server::Server;
 use std::fs;
 use std::thread;
@@ -697,4 +698,136 @@ fn ten_same_tab_reopens_do_not_grow_pss_more_than_twenty_percent() {
         final_pss > 0 && final_pss * 5 <= initial_pss * 6,
         "navigation memory after ten reopens: {initial_pss} → {final_pss} KiB"
     );
+}
+
+fn handoff(mote: &Mote) -> (Json, String) {
+    let output = mote.output(&["handoff"], None);
+    assert!(output.status.success(), "{output:?}");
+    (serde_json::from_slice(&output.stdout).unwrap(), String::from_utf8(output.stderr).unwrap())
+}
+
+#[test]
+fn handoff_repeats_the_actions_of_this_document() {
+    let server = Server::start();
+    let mote = Mote::new();
+    mote.open(&server, "/login.html");
+    mote.ok(&["fill", "textbox:User", "from another page"]);
+    mote.open(&server, "/handoff.html");
+    assert_eq!(handoff(&mote).0, json!({ "url": server.url("/handoff.html"), "stopOnMismatch": true, "items": [] }));
+
+    mote.ok(&["fill", "textbox:Name", "Ada ${plan} $5"]);
+    mote.ok(&["type", "textbox:Notes", "near door"]);
+    mote.ok(&["select", "combobox:Seat", "Window"]);
+    mote.ok(&["check", "checkbox:Newsletter"]);
+    mote.ok(&["check", "checkbox:Terms"]);
+    mote.click("button:Next step");
+    mote.ok(&["fill", "textbox:Coupon", "SPRING"]);
+    mote.ok(&["press", "Control+a"]);
+
+    let (plan, notes) = handoff(&mote);
+    assert_eq!(notes, "");
+    assert_eq!(plan["url"], server.url("/handoff.html"));
+    let wait =
+        |target: &Json| json!({ "op": "wait", "until": { "target": target, "state": "exists" }, "timeoutMs": 10000 });
+    let act = |target: Json, mut op: Json| {
+        op["target"] = target.clone();
+        json!([wait(&target), op])
+    };
+    let seat = json!({ "role": "combobox", "name": "Seat" });
+    let news = json!({ "role": "checkbox", "name": "Newsletter" });
+    let terms = json!({ "role": "checkbox", "name": "Terms" });
+    let next = json!({ "role": "button", "name": "Next step" });
+    let notes = json!({ "selector": "[name=\"notes\"]" });
+    assert_eq!(
+        plan["items"],
+        json!([
+            {
+                "id": "1 fill",
+                "steps": act(json!({ "selector": "#name" }), json!({ "op": "fill", "value": "Ada $${plan} $5" })),
+            },
+            {
+                "id": "2 type",
+                "steps": act(notes.clone(), json!({ "op": "type", "text": "near door" })),
+                "expect": { "target": notes, "equals": "near door" },
+            },
+            { "id": "3 select", "steps": act(seat, json!({ "op": "select", "value": "Window" })) },
+            {
+                "id": "4 check",
+                "steps": act(news.clone(), json!({ "op": "click" })),
+                "expect": { "target": news, "state": "checked" },
+            },
+            { "id": "5 check", "steps": [wait(&terms)], "expect": { "target": terms, "state": "checked" } },
+            { "id": "6 click", "steps": act(next, json!({ "op": "click" })) },
+            {
+                "id": "7 fill",
+                "steps": act(json!({ "selector": "#coupon" }), json!({ "op": "fill", "value": "SPRING" })),
+            },
+            { "id": "8 press", "steps": [{ "op": "key", "key": "Control+a" }] },
+        ])
+    );
+}
+
+#[test]
+fn handoff_stops_before_what_it_cannot_repeat() {
+    let server = Server::start();
+    let mote = Mote::new();
+    for (args, reason) in [
+        (["fill", "textbox:Code", "hunter2"].as_slice(), "a password is never handed over"),
+        (&["press", "7", "textbox:Code"], "a password is never handed over"),
+        (&["click", "button:Reset form"], "the page opened a dialog"),
+        (&["hover", "button:Next step"], "hover has no counterpart in browser_run"),
+        (&["click", "button:Copy#2"], "no id, name or label singles it out"),
+        (&["open", "#later"], "it moves within the page"),
+    ] {
+        mote.open(&server, "/handoff.html");
+        mote.ok(&["fill", "textbox:Name", "Ada"]);
+        let later = server.url("/handoff.html#later");
+        mote.ok(&args.iter().map(|&arg| if arg == "#later" { &later } else { arg }).collect::<Vec<_>>());
+        mote.ok(&["fill", "textbox:Notes", "left out"]);
+        let (plan, notes) = handoff(&mote);
+        assert_eq!(plan["items"].as_array().unwrap().len(), 1, "{args:?}: {plan}");
+        assert!(notes.contains(reason) && notes.contains("The action after it is left out too."), "{args:?}: {notes}");
+        assert!(!plan.to_string().contains("hunter2") && !notes.contains("hunter2"), "{plan} {notes}");
+    }
+
+    mote.open(&server, "/frames.html");
+    mote.click("button:Frame action");
+    let (plan, notes) = handoff(&mote);
+    assert_eq!(plan["items"], json!([]));
+    assert!(notes.contains("inside an iframe"), "{notes}");
+}
+
+#[test]
+fn handoff_keeps_only_the_address_once_the_server_was_told() {
+    let server = Server::start();
+    let mote = Mote::new();
+    mote.open(&server, "/handoff.html");
+    mote.click("button:Next step");
+    assert_eq!(handoff(&mote).0["items"].as_array().unwrap().len(), 1);
+    mote.click("button:Book now");
+    let (plan, notes) = handoff(&mote);
+    assert_eq!(plan, json!({ "url": server.url("/handoff.html?step=review"), "stopOnMismatch": true, "items": [] }));
+    assert!(notes.contains("the page has sent POST") && notes.contains("/release"), "{notes}");
+
+    // The answer to a form has no address of its own, unless the server redirects to one.
+    mote.open(&server, "/forms.html");
+    mote.click("button:Send upload");
+    mote.ok(&["eval", "1"]);
+    let (plan, notes) = handoff(&mote);
+    assert_eq!(plan["items"], json!([]));
+    assert!(notes.contains("the answer to a submitted form"), "{notes}");
+
+    mote.open(&server, "/login.html");
+    mote.ok(&["run", "fill textbox:User ada; fill textbox:Password fixture; click 'button:Sign in'"]);
+    let (plan, notes) = handoff(&mote);
+    assert_eq!(plan["url"], server.url("/protected"));
+    assert_eq!(notes, "");
+}
+
+#[test]
+fn handoff_needs_a_web_page_and_a_command_of_its_own() {
+    let mote = Mote::new();
+    mote.ok(&["open", "about:blank"]);
+    mote.fails(&["handoff"]);
+    mote.fails(&["run", "url; handoff"]);
 }

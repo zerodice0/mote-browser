@@ -37,7 +37,7 @@ CLI(`src/cli.rs`)는 요청 JSON 한 줄을 보내고 응답 한 줄을 받은 �
 | `src/main.rs`, `src/cli.rs` | 인자 해석, 도움말, 데몬 기동 |
 | `src/daemon.rs`, `src/proto.rs` | 세션과 탭, 감시, 상태 저장, 소켓과 파일 권한 |
 | `src/mem.rs` | 할당기 설정, 메모리 반환, 사용량 읽기 |
-| `src/agent/` | 스냅숏(`snap.rs`), 본문(`read.rs`), 대상 찾기(`target.rs`), 행동(`act.rs`), 묶음(`plan.rs`) |
+| `src/agent/` | 스냅숏(`snap.rs`), 본문(`read.rs`), 대상 찾기(`target.rs`), 행동(`act.rs`), 묶음(`plan.rs`), Chrome으로 넘기기(`handoff.rs`) |
 | `src/page.rs` | `Page`, 프레임, 탐색, 히스토리, 메시지, blob, 출처 검사 |
 | `src/page/event_loop.rs` | 이벤트 루프, 타이머, 정착, 유휴 정지, 스크립트 순서 |
 | `src/page/{loader,storage,worker}.rs` | URL 해석과 로컬 자원, 웹 저장소, 전용 Worker |
@@ -125,6 +125,12 @@ prelude는 데몬에서 한 번 컴파일한 바이트코드를 realm마다 싣�
 - 비밀번호 칸의 값은 `•••`로 가립니다. 형식을 `text`로 바꾼 칸도 가립니다.
 
 묶음(`src/agent/plan.rs`)은 단계로 나눈 뒤에 변수를 치환합니다. 그래서 변숫값에 `;`나 공백이 있어도 새 단계가 생기지 않습니다. 저장하는 것은 치환 전 원문뿐입니다.
+
+`mote handoff`(`src/agent/handoff.rs`)는 지금 문서에서 한 조작을 a11y-autopilot의 `browser_run` 계획으로 출력합니다. 폼 값을 복사하지 않고 조작을 다시 실행하게 하는 이유는, 주소가 바뀌지 않는 여러 단계 화면도 같은 상태로 만들 수 있기 때문입니다.
+
+- 기록은 문서가 바뀌면 버립니다. 새 문서는 주소로 다시 열 수 있습니다.
+- 첫 조작 뒤에 같은 사이트로 GET, HEAD, OPTIONS가 아닌 요청이나 WebSocket 메시지를 보냈으면 주소만 출력합니다. 다시 실행하면 같은 내용이 두 번 전송되기 때문입니다. 다른 사이트로 보낸 요청은 대부분 통계 수집이므로 계획을 유지하고 stderr에 알립니다.
+- 대상은 유일한 `id`, `name`, 역할과 이름으로만 적습니다. 순서로 적으면 다시 연 페이지에서 다른 요소를 누를 수 있습니다. 정할 수 없으면 그 단계 앞에서 계획을 끝냅니다.
 
 ## 스타일
 

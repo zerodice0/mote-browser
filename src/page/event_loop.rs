@@ -1034,7 +1034,7 @@ impl Page {
         !self.disconnected && !self.canceled() && stamp != current && f(self)
     }
 
-    pub fn act(&mut self, kind: &str, node: NodeId, args: Json) -> Result<(), String> {
+    pub fn act(&mut self, kind: &str, node: NodeId, args: Json) -> Result<(), ActError> {
         self.resume();
         self.initial_realm();
         let doc = self.dom.borrow().document_of(node).ok_or("Node is not in an active document")?;
@@ -1056,11 +1056,12 @@ impl Page {
                 self.drive();
                 Ok(())
             }
-            Ok(Ret::Json(result)) => {
-                Err(result.get("why").and_then(Json::as_str).unwrap_or("Action failed").to_owned())
-            }
+            Ok(Ret::Json(result)) => Err(ActError {
+                why: result.get("why").and_then(Json::as_str).unwrap_or("Action failed").to_owned(),
+                acted: result.get("acted").and_then(Json::as_bool) == Some(true),
+            }),
             Ok(_) => Err("Action is unavailable in this frame".into()),
-            Err(error) => Err(error),
+            Err(why) => Err(ActError { why, acted: true }),
         };
         self.hub.action_timers.set(None);
         result

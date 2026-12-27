@@ -9,10 +9,10 @@ use serde_json::json;
 
 use crate::{
     dom::{NodeId, UploadedFile, serialize},
-    page::{Nav, Page, Settle, Settled},
+    page::{ActError, Nav, Page, Settle, Settled},
 };
 
-use super::{Opts, ReadOpts, Step, View, changes, find_target, flag, plan, read, snapshot, target};
+use super::{Opts, ReadOpts, Step, View, changes, find_target, flag, handoff, plan, read, snapshot, target};
 
 const NAV_TIMEOUT: Duration = Duration::from_secs(15);
 const ACT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -46,6 +46,7 @@ pub fn exec(p: &mut Page, v: &mut View, step: &Step) -> Result<String, String> {
                 };
                 navigated.map_err(|err| target::clean(&err, 300))?;
                 let settled = p.settle(Settle { timeout });
+                transition.stop_trail(p, v, "open");
                 transition.finish(p, v, step, settled, waiter, true)
             })
         }
@@ -133,6 +134,7 @@ pub fn exec(p: &mut Page, v: &mut View, step: &Step) -> Result<String, String> {
         "eval" => {
             let src = one(step, "eval <js>")?;
             let timeout = timeout(step, ACT_TIMEOUT)?;
+            v.trail.eval(p);
             p.with_command_timeout(timeout, |p| p.eval(src, timeout))
                 .map(|text| target::literal_output(text, true))
                 .map_err(|err| target::clean(&err, 300))
@@ -155,8 +157,13 @@ pub fn exec(p: &mut Page, v: &mut View, step: &Step) -> Result<String, String> {
                 }
                 .map_err(|err| target::clean(&err, 300))?;
                 let settled = p.settle(Settle { timeout });
+                transition.stop_trail(p, v, &step.cmd);
                 transition.finish(p, v, step, settled, waiter, false)
             })
+        }
+        "handoff" => {
+            none(step, "handoff")?;
+            handoff::handoff(p, v)
         }
         "log" => {
             none(step, "log")?;
@@ -298,9 +305,14 @@ fn action(
         }
         _ => (command, json!({})),
     };
+    let values = if command == "press" { &args[..1] } else { args.get(1..).unwrap_or_default() };
+    let draft = v.trail.draft(p, command, id, name.map(String::as_str), values);
     let mut transition = Transition::new(p);
     transition.within = within;
-    p.act(kind, id, arg).map_err(|why| {
+    p.act(kind, id, arg).map_err(|ActError { why, acted }| {
+        if acted {
+            v.trail.failed(p, &draft);
+        }
         if secret.is_some() {
             format!("Could not {command} password =•••; check the field in mote snap")
         } else {
@@ -309,6 +321,7 @@ fn action(
     })?;
     let settled = p.settle(Settle { timeout });
     let result = transition.finish(p, v, step, settled, waiter, false);
+    v.trail.done(p, command, draft);
     if let Some(secret) = secret.filter(|s| !s.is_empty()) {
         result
             .map(|out| if out == "ok" || out == "no change" { out } else { redact(out, secret) })
@@ -399,6 +412,13 @@ impl Transition {
         Self { previous_url: p.url(), previous_nav: p.nav_count(), within: None }
     }
 
+    /// A move that keeps the document leaves a state that opening its address does not restore.
+    fn stop_trail(&self, p: &Page, v: &mut View, command: &str) {
+        if p.nav_count() == self.previous_nav {
+            v.trail.stop(p, command, "it moves within the page");
+        }
+    }
+
     fn finish(
         self,
         p: &mut Page,
@@ -417,6 +437,7 @@ impl Transition {
         let dialogs = p.take_dialogs();
         let popups = p.take_popups();
         let (dropped_dialogs, dropped_popups) = p.take_notice_overflow();
+        v.trail.asked = !dialogs.is_empty() || dropped_dialogs != 0;
         report_notices(&mut report, "dialog", dialogs, dropped_dialogs, |dialog| target::clean(&dialog, 300));
         report_notices(&mut report, "popup", popups, dropped_popups, |popup| popup_line(popup.id, &popup.url));
         if navigated && p.status() == 0 && !settled.timed_out {
